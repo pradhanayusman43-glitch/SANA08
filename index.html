@@ -1,0 +1,169 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SANA - ASCII Eyes</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: rgb(5, 5, 20);
+    color: white;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+h1 {
+    font-family: monospace;
+    letter-spacing: 8px;
+    color: #f0dccd;
+}
+
+canvas {
+    width: 100%;
+    max-width: 900px;
+    height: auto;
+    display: block;
+}
+
+video {
+    display: none;
+}
+</style>
+</head>
+
+<body>
+
+<h1>SANA</h1>
+
+<video id="video" src="her_eyes.mp4"
+       muted playsinline loop></video>
+
+<canvas id="screen"></canvas>
+
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("screen");
+const ctx = canvas.getContext("2d");
+
+const COLS = 110;
+const RAMP = " .:-=+*#%@";
+const INTRO = 5;
+const BG = "#050514";
+const INK = "#f0dccd";
+
+let rows, cellW, cellH, startTime;
+let randomMap = [];
+let lastGrid = null;
+
+const source = document.createElement("canvas");
+const sctx = source.getContext("2d", {
+    willReadFrequently: true
+});
+
+function setup() {
+    rows = Math.max(1, Math.floor(
+        COLS * video.videoHeight / video.videoWidth * 0.5
+    ));
+
+    canvas.width = COLS * 9;
+    canvas.height = rows * 13;
+
+    cellW = canvas.width / COLS;
+    cellH = canvas.height / rows;
+
+    source.width = COLS;
+    source.height = rows;
+
+    randomMap = Array.from(
+        {length: rows},
+        () => Array.from(
+            {length: COLS},
+            () => Math.random()
+        )
+    );
+
+    startTime = performance.now();
+    video.play();
+    requestAnimationFrame(draw);
+}
+
+function draw(now) {
+    if (video.readyState >= 2) {
+        sctx.drawImage(video, 0, 0, COLS, rows);
+
+        const pixels = sctx.getImageData(
+            0, 0, COLS, rows
+        ).data;
+
+        let brightness = new Array(rows);
+
+        for (let y = 0; y < rows; y++) {
+            brightness[y] = [];
+            for (let x = 0; x < COLS; x++) {
+                const i = (y * COLS + x) * 4;
+                brightness[y][x] =
+                    (pixels[i] * 0.299 +
+                     pixels[i+1] * 0.587 +
+                     pixels[i+2] * 0.114) / 255;
+            }
+        }
+
+        let reveal = Math.min(
+            1, (now - startTime) / 1000 / INTRO
+        );
+
+        ctx.fillStyle = BG;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = INK;
+        ctx.font = "12px monospace";
+        ctx.textBaseline = "top";
+
+        for (let y = 0; y < rows; y++) {
+            for (let x = 0; x < COLS; x++) {
+
+                if (randomMap[y][x] > reveal) continue;
+
+                const value = brightness[y][x];
+                const index = Math.min(
+                    RAMP.length - 1,
+                    Math.floor(value * (RAMP.length - 1))
+                );
+
+                const char = RAMP[index];
+
+                if (char !== " ") {
+                    ctx.fillText(
+                        char,
+                        x * cellW,
+                        y * cellH
+                    );
+                }
+            }
+        }
+    }
+
+    requestAnimationFrame(draw);
+}
+
+video.addEventListener("loadedmetadata", setup);
+
+video.addEventListener("error", () => {
+    document.body.insertAdjacentHTML(
+        "beforeend",
+        "<p>Video could not be loaded. Check her_eyes.mp4.</p>"
+    );
+});
+
+</script>
+</body>
+</html>
